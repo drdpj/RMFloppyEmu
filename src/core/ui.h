@@ -36,7 +36,8 @@
  *   its value goes in angle brackets, turning steps through its choices, a press saves the one shown (a
  *   UI_REQ_SET request; the platform applies it and writes it into RMFE.CFG) and a long press leaves it as it was.
  *   A long press, or UI_IDLE_MS without the knob, goes back home. While the card is on USB (ui_unit_t.usb) only
- *   usb-storage can be changed, and no image can be chosen.
+ *   usb-storage can be changed, and no image can be chosen; home says so, with a light under it, "PC reading" or
+ *   "PC writing", while the PC uses the card and for UI_LIGHT_HOLD_MS after, as a drive's light.
  *   A name too long to show ends in UI_ELLIPSIS, a character of its own for the platform to draw as "..." in one
  *   cell. When the cursor comes to it, it scrolls once (a pause at each end), then stays at its start.
  *
@@ -50,9 +51,10 @@
  *   value at the right. The status line has RMFE.CFG's key for the option picked.
  *   A drive's dot is a character of its own, UI_DOT_LIT or UI_DOT_OUT, for the platform to draw: lit while the
  *   drive's light is on. The cursor is UI_ATTR_CURSOR, for the platform to show in inverse. The status line says,
- *   first that comes: a message; at home, a missing card or ROM, the last command (show-commands), or each drive's
- *   light ("A read T12  B idle"); while choosing, the folder and where the cursor is ("/GAMES  3 of 12"). A status
- *   that doesn't fit scrolls once, as a long name does. Rows after the status line stay blank.
+ *   first that comes: a message; at home, the card on USB ("On USB: PC reading" while lit), a missing card or ROM, the
+ * last command (show-commands), or each drive's light ("A read T12  B idle"); while choosing, the folder and where the
+ * cursor is ("/GAMES  3 of 12"). A status that doesn't fit scrolls once, as a long name does. Rows after the status
+ * line stay blank.
  *
  * Deterministic: time comes in as milliseconds (wrapping is fine). Nothing is allocated.
  */
@@ -147,6 +149,7 @@ typedef struct {
     bool drive_writing[IDC_PHYS_DRIVES];      /* the drive's last command writes (idc_command_writes) */
     bool drive_has_track[IDC_PHYS_DRIVES];
     uint8_t drive_track[IDC_PHYS_DRIVES];
+    uint32_t usb_reads, usb_writes; /* the PC's reads and writes of the card so far, while it has it (USB storage) */
 } ui_activity_t;
 
 typedef enum {
@@ -181,6 +184,8 @@ typedef struct {
     bool show_commands;
     ui_activity_t act;
     uint32_t lit_until[IDC_PHYS_DRIVES];
+    uint32_t usb_lit_until;       /* the PC's light: on until then, while the card is on USB */
+    bool usb_writing;             /* the PC's last access was a write */
     idc_activity_t shown;         /* the command on the command row: the last with its drive known, or ended */
     uint32_t shown_number;        /* its number (ui_activity_t.commands), 0 for none */
     unsigned set_cursor, set_top; /* settings: the option picked, and the first shown */
@@ -199,7 +204,8 @@ void ui_set_layout(ui_t *u, ui_layout_t layout);
 void ui_set_options(ui_t *u, bool show_commands);
 
 /* What the unit has been doing, at now_ms. Call often (every tick): a drive's light comes on for each command it
- * has had since the last call, even one that has already ended. */
+ * has had since the last call, even one that has already ended, and the PC's light for each read or write of the
+ * card while it is on USB. */
 void ui_set_activity(ui_t *u, const ui_activity_t *a, uint32_t now_ms);
 
 /* What the unit holds now. Call whenever it changes (and after each request is done). */

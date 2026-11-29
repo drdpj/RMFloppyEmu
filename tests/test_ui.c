@@ -1090,6 +1090,85 @@ static void test_oled_the_card_on_usb_is_a_warning_on_the_status_line(void) {
     row_is(4, UI_ATTR_WARN, "On USB: eject on PC");
 }
 
+/* --- the PC's light, while the card is on USB ---------------------------------------------------------- */
+
+static void on_usb(void) {
+    memset(&act, 0, sizeof act);
+    ui_set_activity(&u, &act, now);
+    unit.card = false;
+    unit.usb = true;
+    ui_set_unit(&u, &unit);
+}
+
+static void pc_reads(void) {
+    act.usb_reads++;
+    ui_set_activity(&u, &act, now);
+}
+
+static void pc_writes(void) {
+    act.usb_writes++;
+    ui_set_activity(&u, &act, now);
+}
+
+static void test_a_pc_read_lights_the_usb_row_then_goes_out(void) {
+    on_usb();
+    row_is(12, UI_ATTR_NORMAL, "");
+    pc_reads();
+    row_is(11, UI_ATTR_WARN, " On USB: eject it on the PC to use it");
+    row_is(12, UI_ATTR_READ, " PC reading the card");
+    tick(UI_LIGHT_HOLD_MS - 1);
+    row_is(12, UI_ATTR_READ, " PC reading the card");
+    tick(1);
+    row_is(12, UI_ATTR_NORMAL, "");
+}
+
+static void test_a_pc_write_lights_it_as_writing_and_each_access_keeps_it_lit(void) {
+    on_usb();
+    pc_writes();
+    row_is(12, UI_ATTR_WRITE, " PC writing to the card");
+    tick(UI_LIGHT_HOLD_MS - 1);
+    pc_writes();
+    tick(UI_LIGHT_HOLD_MS - 1);
+    row_is(12, UI_ATTR_WRITE, " PC writing to the card");
+    pc_reads();
+    row_is(12, UI_ATTR_READ, " PC reading the card");
+    act.usb_reads++;
+    act.usb_writes++; /* both since the last look: a write */
+    ui_set_activity(&u, &act, now);
+    row_is(12, UI_ATTR_WRITE, " PC writing to the card");
+}
+
+static void test_the_pc_light_goes_out_when_the_card_comes_back(void) {
+    on_usb();
+    pc_reads();
+    unit.usb = false;
+    unit.card = true;
+    ui_set_unit(&u, &unit);
+    row_is(12, UI_ATTR_NORMAL, "");
+}
+
+static void test_without_reads_or_writes_the_pc_light_stays_out(void) {
+    on_usb();
+    tick(5000);
+    ui_set_activity(&u, &act, now);
+    row_is(12, UI_ATTR_NORMAL, "");
+}
+
+static void test_oled_the_pc_light_is_on_the_status_line(void) {
+    oled(UI_LAYOUT_OLED_64);
+    on_usb();
+    row_is(4, UI_ATTR_WARN, "On USB: eject on PC");
+    pc_reads();
+    row_is(4, UI_ATTR_WARN, "On USB: PC reading");
+    pc_writes();
+    row_is(4, UI_ATTR_WARN, "On USB: PC writing");
+    tick(UI_LIGHT_HOLD_MS);
+    row_is(4, UI_ATTR_WARN, "On USB: eject on PC");
+    oled(UI_LAYOUT_OLED_32);
+    pc_reads();
+    row_is(2, UI_ATTR_WARN, "On USB: PC reading");
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_home_shows_each_drive_with_its_kind_and_no_cursor_until_the_knob_is_used);
@@ -1157,5 +1236,10 @@ int main(void) {
     RUN_TEST(test_oled_64_settings_have_a_title_three_rows_and_the_key_on_the_status_line);
     RUN_TEST(test_oled_32_settings_have_two_rows_and_the_key_on_the_status_line);
     RUN_TEST(test_oled_the_card_on_usb_is_a_warning_on_the_status_line);
+    RUN_TEST(test_a_pc_read_lights_the_usb_row_then_goes_out);
+    RUN_TEST(test_a_pc_write_lights_it_as_writing_and_each_access_keeps_it_lit);
+    RUN_TEST(test_the_pc_light_goes_out_when_the_card_comes_back);
+    RUN_TEST(test_without_reads_or_writes_the_pc_light_stays_out);
+    RUN_TEST(test_oled_the_pc_light_is_on_the_status_line);
     return UNITY_END();
 }

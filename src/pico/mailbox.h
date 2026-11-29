@@ -24,8 +24,8 @@
  *
  * Each slot has one writer and one reader, handed over by a flag with a memory barrier; what the drives hold is
  * copied under a spin lock (held for a copy of about 900 bytes, never in an interrupt). What the unit is doing
- * (for the drives' lights) is a sequence-counted record: core 0 never waits to write it, and core 1 reads it
- * again if core 0 was writing meanwhile.
+ * (for the drives' lights, and the PC's while it has the card) is a sequence-counted record: core 0 never waits to
+ * write it, and core 1 reads it again if core 0 was writing meanwhile.
  */
 #ifndef RMFE_PICO_MAILBOX_H
 #define RMFE_PICO_MAILBOX_H
@@ -56,6 +56,8 @@ bool mailbox_take_done(bool *ok, char *message);
 
 /* Core 0, from the command layer's activity hook (idc_t.activity_hook): a few stores, never waits. */
 void mailbox_note_activity(void *ctx, const idc_activity_t *a);
+/* Core 0, from the USB storage's read and write callbacks (usb_disk.c): the PC read or wrote the card. */
+void mailbox_note_usb(bool write);
 /* Core 1: a consistent copy of what the unit has been doing. */
 void mailbox_activity(ui_activity_t *out);
 

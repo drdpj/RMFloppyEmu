@@ -26,6 +26,8 @@
  */
 #include "pico/usb_disk.h"
 
+#include "pico/mailbox.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -209,6 +211,7 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void *buff
         tud_msc_set_sense(0, SCSI_SENSE_MEDIUM_ERROR, SCSI_ASC_UNRECOVERED_READ, 0x00);
         return -1;
     }
+    mailbox_note_usb(false); /* the display's light for the PC (core/ui.h) */
     return (int32_t)bufsize;
 }
 
@@ -224,6 +227,7 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t *
         tud_msc_set_sense(0, SCSI_SENSE_MEDIUM_ERROR, SCSI_ASC_WRITE_ERROR, 0x00);
         return -1;
     }
+    mailbox_note_usb(true);
     return (int32_t)bufsize;
 }
 

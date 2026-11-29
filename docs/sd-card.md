@@ -170,7 +170,11 @@ unit can't both use a card at once (the PC caches what it reads), so while the P
 - both drives are empty: the 480Z sees no disc (`80`), as when the card is out. Anything the 480Z had written goes
   to the card first. Don't plug in a PC while the 480Z is writing;
 - the display says "On USB" (on the TFT, "On USB: eject it on the PC to use it"), no image can be chosen, and only
-  `usb-storage` can be changed in the settings.
+  `usb-storage` can be changed in the settings;
+- a light shows the PC using the card, as a drive's light does: on the TFT, "PC reading the card" (green) or "PC
+  writing to the card" (orange) under that line; on an OLED, the status line says "On USB: PC reading" or "On
+  USB: PC writing". It stays on for a moment after each read or write, so wait for it to go out before pulling
+  the lead (and eject first, as with any USB drive).
 
 The unit has the card back when the PC **ejects** it (Eject or Safely Remove; on Linux, the file manager's
 eject button, which works without root where `eject` doesn't), when the USB lead comes out, or when `usb-storage` is turned off in the settings. It then

@@ -69,6 +69,18 @@ void mailbox_note_activity(void *ctx, const idc_activity_t *a) {
     act_seq = act_seq + 1u;
 }
 
+void mailbox_note_usb(bool write) {
+    act_seq = act_seq + 1u;
+    __dmb();
+    if (write) {
+        act.usb_writes++;
+    } else {
+        act.usb_reads++;
+    }
+    __dmb();
+    act_seq = act_seq + 1u;
+}
+
 void mailbox_activity(ui_activity_t *out) {
     for (;;) {
         uint32_t seq = act_seq;

@@ -141,6 +141,11 @@ static bool lit(const ui_t *u, unsigned d) {
     return (int32_t)(u->lit_until[d] - u->now) > 0;
 }
 
+/* The PC's light: on USB, and lit. */
+static bool usb_lit(const ui_t *u) {
+    return u->unit.usb && (int32_t)(u->usb_lit_until - u->now) > 0;
+}
+
 static void draw_light(ui_t *u, unsigned d, unsigned row) {
     if (!lit(u, d)) {
         set_row(u, row, UI_ATTR_NORMAL, "");
@@ -216,7 +221,12 @@ static void draw_home(ui_t *u) {
     } else {
         set_row(u, ROW_CARD, UI_ATTR_NORMAL, "");
     }
-    set_row(u, ROW_CARD + 1, UI_ATTR_NORMAL, "");
+    if (usb_lit(u)) {
+        set_row(u, ROW_CARD + 1, u->usb_writing ? UI_ATTR_WRITE : UI_ATTR_READ,
+                u->usb_writing ? " PC writing to the card" : " PC reading the card");
+    } else {
+        set_row(u, ROW_CARD + 1, UI_ATTR_NORMAL, "");
+    }
     set_row(u, ROW_HELP, UI_ATTR_FAINT,
             u->request_ready || u->request_in_flight ? " Working..." : " Turn, press: choose. Hold: settings");
 }
@@ -474,7 +484,8 @@ static void oled_status(ui_t *u) {
     } else if (u->mode == UI_SETTINGS) {
         set_row(u, row, UI_ATTR_FAINT, config_item_key((config_item_t)u->set_cursor));
     } else if (u->unit.usb) {
-        set_row(u, row, UI_ATTR_WARN, "On USB: eject on PC");
+        set_row(u, row, UI_ATTR_WARN,
+                usb_lit(u) ? (u->usb_writing ? "On USB: PC writing" : "On USB: PC reading") : "On USB: eject on PC");
     } else if (!u->unit.card) {
         set_row(u, row, UI_ATTR_WARN, "No SD card");
     } else if (!u->unit.rom) {
@@ -715,6 +726,7 @@ void ui_init(ui_t *u, dirlist_t *list, uint32_t now_ms) {
     u->now = now_ms;
     u->last_input = now_ms;
     u->scroll_since = now_ms;
+    u->usb_lit_until = now_ms; /* out */
     config_defaults(&u->unit.config);
     for (unsigned row = 0; row < UI_ROWS; row++)
         u->screen.attr[row] = 0xFF; /* nothing drawn yet: every row is dirty */
@@ -745,6 +757,11 @@ void ui_set_activity(ui_t *u, const ui_activity_t *a, uint32_t now_ms) {
     for (unsigned d = 0; d < IDC_PHYS_DRIVES; d++) {
         bool serving = a->busy && a->last.stage == IDC_ACT_DRIVE && a->last.drive == d;
         if (a->drive_commands[d] != u->act.drive_commands[d] || serving) u->lit_until[d] = now_ms + UI_LIGHT_HOLD_MS;
+    }
+    bool usb_read = a->usb_reads != u->act.usb_reads, usb_write = a->usb_writes != u->act.usb_writes;
+    if (usb_read || usb_write) {
+        u->usb_lit_until = now_ms + UI_LIGHT_HOLD_MS;
+        u->usb_writing = usb_write; /* both since the last call: the write is what matters */
     }
     u->act = *a;
     /* a command just started has no drive yet: keep the last one whole, rather than flicker */
