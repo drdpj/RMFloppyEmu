@@ -26,7 +26,7 @@
  * --80-track makes both drives 80-track, as MAME's are (rm_mq2.cpp fits 525qd drives); otherwise the drive
  * type follows each image (idc_drive_type_t). --read-only makes that drive's disc write-protected, as MAME
  * does with an image file it can't write.
- * ROM is the IDC ROM (only its boot block is used). Each IMAGE (.imd or .hfe) is copied into WORKDIR as
+ * ROM is the IDC ROM (only its boot block is used). Each IMAGE (.imd, .hfe or .img) is copied into WORKDIR as
  * A.<ext> / B.<ext> and served from there, so the inputs are never changed; after the run the copies hold
  * what our unit wrote, for comparison with the images MAME saved. Exit status 0 when everything matched.
  *
@@ -371,10 +371,23 @@ static bool copy_file(const char *from, const char *to) {
     return ok;
 }
 
+/* The copy's extension, so it opens as the same kind. */
+static const char *image_ext(disk_image_kind_t kind) {
+    switch (kind) {
+        case DISK_IMAGE_IMD:
+            return "imd";
+        case DISK_IMAGE_HFE:
+            return "hfe";
+        case DISK_IMAGE_IMG:
+            return "img";
+    }
+    return "imd";
+}
+
 static bool drive_open(host_drive_t *hd, const char *image, const char *workdir, char letter) {
     disk_image_kind_t kind;
     if (!disk_image_kind_from_name(image, &kind)) kind = DISK_IMAGE_IMD;
-    snprintf(hd->path, sizeof hd->path, "%s/%c.%s", workdir, letter, kind == DISK_IMAGE_HFE ? "hfe" : "imd");
+    snprintf(hd->path, sizeof hd->path, "%s/%c.%s", workdir, letter, image_ext(kind));
     if (!copy_file(image, hd->path)) {
         fprintf(stderr, "mamecmp: can't copy %s to %s\n", image, hd->path);
         return false;

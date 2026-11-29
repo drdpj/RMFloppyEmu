@@ -94,6 +94,15 @@ void disk_track_write(disk_track_t *t, unsigned idx, const uint8_t *data);
  * sector). The rest of the sector keeps its data. */
 void disk_track_write_part(disk_track_t *t, unsigned idx, uint32_t offset, const uint8_t *data, uint32_t len);
 
+/*
+ * Where RM's IDC lays a sector down when it formats a track (0C): the position of the ID mark of the i-th sector
+ * laid down (from 0), FM (16 x 128 at 125 kbit/s) or MFM (9 x 512 at 250 kbit/s). From the IDC's Write Track
+ * templates: FM [IDC3 036d, 085b] 73 bytes of gap 4a, index mark and gap 1, then 188 bytes a sector (gap 3 is
+ * 27 x FF); MFM [IDC3 0409, 08a1] 146 bytes, then 654 a sector (gap 3 is 80 x 4E). The ID mark is 6 (FM) or 15
+ * (MFM) bytes into a sector. Used by FORMAT, and by images that keep no positions of their own (disk_img.h).
+ */
+uint32_t disk_rm_format_pos(bool fm, unsigned i);
+
 /* I/O callbacks shared by the image backends (FatFs file, host FILE*, memory). */
 typedef bool (*disk_read_fn)(void *ctx, uint32_t offset, void *buf, uint32_t len);
 typedef bool (*disk_write_fn)(void *ctx, uint32_t offset, const void *buf, uint32_t len);

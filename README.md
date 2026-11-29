@@ -1,16 +1,16 @@
 # RMFloppyEmu
 
 A Raspberry Pi Pico 2 (RP2350) replacement for the MD1 disk unit of the Research Machines 480Z. The MD1 talks to
-the 480Z over a serial link, so this emulates the unit at the protocol level, serving disc images (IMD and HFE)
-from an SD card. There is no flux or drive-timing emulation.
+the 480Z over a serial link, so this emulates the unit at the protocol level, serving disc images (IMD, HFE and
+FlashFloppy-style raw IMG) from an SD card. There is no flux or drive-timing emulation.
 
 ## Status
 
 - **Done:** the protocol, decoded from the IDC ROM and MAME traces (`docs/protocol.md`). The command layer, in C,
   says byte for byte what the real IDC firmware says in MAME, for CP/M and RM's utilities (`docs/testing.md`).
 - **Working on a real 480Z** (on a breadboard): the firmware serves the link on a UART at the 480Z's 9600/125000
-  baud with its handshake lines, through RS-232 transceivers, and the two drives from IMD and HFE images on an SD
-  card, configured the way [FlashFloppy](https://github.com/keirf/flashfloppy) does it (`docs/sd-card.md`). The real
+  baud with its handshake lines, through RS-232 transceivers, and the two drives from IMD, HFE and raw IMG images on an
+  SD card, configured the way [FlashFloppy](https://github.com/keirf/flashfloppy) does it (`docs/sd-card.md`). The real
   480Z boots CP/M and runs everything at 125000, and passes the acceptance checklist (`docs/acceptance.md`): every
   disc format, FORMAT and VERIFY, PIP with verify, write protection, power cut during a write, and the 4MATION games
   with their own loaders. A rotary encoder and a display, a 2.8" TFT or a small 128 x 64 or 128 x 32 OLED, choose

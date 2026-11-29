@@ -64,6 +64,7 @@
 
 #include "core/config.h"
 #include "core/dirlist.h"
+#include "core/disk_image.h"
 #include "core/idc.h"
 #include "core/rotary.h"
 
@@ -123,7 +124,7 @@ typedef struct {
 typedef struct {
     bool present;
     bool read_only;
-    bool hfe; /* else IMD */
+    disk_image_kind_t kind;
     unsigned cylinders;
     char path[CONFIG_PATH_MAX];
 } ui_drive_t;

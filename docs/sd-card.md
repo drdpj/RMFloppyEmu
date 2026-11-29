@@ -9,7 +9,7 @@ same option. There's only one system to serve, so there are far fewer options. N
 
 | File | What it is |
 |---|---|
-| `*.IMD`, `*.HFE` | disc images, in the root or in folders |
+| `*.IMD`, `*.HFE`, `*.IMG` | disc images, in the root or in folders (`.IMG`: below, "Raw images") |
 | `IDC.ROM` | your IDC ROM (8 KB): the boot block the 480Z loads comes from it. Use IDC 3.1, the double-drive units' ROM (5.1, the single-drive units', also works). Another name can be set with `idc-rom` |
 | `RMFE.CFG` | settings (optional) |
 | `IMAGE_A.CFG`, `IMAGE_B.CFG` | the image last chosen for each drive (optional) |
@@ -44,8 +44,8 @@ An `IMAGE` or `INIT` file holds one line: the image's path from the root of the 
 with `#` are skipped. The menu writes `IMAGE_A.CFG` and `IMAGE_B.CFG` whenever an image is chosen, as FlashFloppy
 does; emptying a drive leaves its file empty. `INIT` files are only ever edited on a PC.
 
-The image list, used by `init` and by the menu, follows FlashFloppy's native mode. It shows `.imd` and `.hfe`
-files, sorted by name ignoring case, and leaves out names starting with `.` (such as macOS's `._` files) and
+The image list, used by `init` and by the menu, follows FlashFloppy's native mode. It shows `.imd`, `.hfe` and
+`.img` files, sorted by name ignoring case, and leaves out names starting with `.` (such as macOS's `._` files) and
 hidden files.
 
 ## Choosing an image
@@ -189,6 +189,9 @@ unit lives on a PC's USB port.
 Writes go to the image on the card as the 480Z makes them, and are on the card before the 480Z is told they worked.
 
 - **HFE:** the track is re-encoded and written in place.
+- **IMG:** the sectors are written in place. The file can only hold its own format (below), so formatting a track
+  to another density or sector count, or quad-density FORMAT onto a double-density image (the tracks past 39), fails
+  with "not ready" (`80`), as a write to a missing track does.
 - **IMD:** in place when it fits. If a sector's record has to change length (a compressed sector given varied data,
   or a track reformatted to a different layout), the whole image is written to `<image>.new` and renamed over the
   old one. That takes about a second, so the new image is written **uncompressed**: every sector stored in full.
@@ -198,6 +201,45 @@ Writes go to the image on the card as the 480Z makes them, and are on the card b
   goes only once the new one is complete. If the power fails in the gap between deleting the old and renaming the
   new, the next start finishes the rename; a `.new` left beside an intact image is an unfinished one and is
   deleted. Both are reported on the console.
+
+## Raw images
+
+A `.img` file is a raw sector image of an RM disc, as FlashFloppy serves with an `IMG.CFG`: each sector's data and
+nothing else, so its size says which format it is (`src/core/disk_img.h`). Each side is a CP/M disc of its own,
+so the file holds all of side 0, then all of side 1. Cylinder 0 is 16 x 128-byte sectors, single density (FM), on
+both sides; the other cylinders are 9 x 512-byte sectors, double density (MFM), or 16 x 128 FM on a
+single-density disc. Sector IDs run from 1, with head 0 recorded on both sides, as RM's FORMAT writes them.
+
+| Format | Cylinders | One side | Two sides |
+|---|---|---|---|
+| single density | 40 | 81920 | 163840 |
+| double density | 40 | 181760 | 363520 |
+| quad density | 80 | 366080 | 732160 |
+
+A file of any other size isn't used (the menu says "not an RM disc's size"). The sectors are placed where RM's
+FORMAT puts them, as the file keeps no positions, so protected discs with duplicate sector IDs need IMD or HFE.
+
+For a Gotek with FlashFloppy, the same files work with this `IMG.CFG` (in its root, or `FF/`), which matches them by
+size whatever they're called:
+
+```
+[::732160]            # quad density, two sides
+cyls = 80
+heads = 2
+file-layout = sequential
+h = 0
+tracks = 0
+  secs = 16
+  bps = 128
+  mode = fm
+tracks = 1-79
+  secs = 9
+  bps = 512
+  mode = mfm
+```
+
+For one side, `heads = 1` and the size for one side. For double density, `cyls = 40` and `tracks = 1-39`. For single
+density, `cyls = 40` and one set of track settings, `secs = 16`, `bps = 128` and `mode = fm` for every track.
 
 **Blank discs.** Format onto an image already laid out as RM's FORMAT lays it out, made with
 `tools/imd/make_blank.py` (40 or 80 cylinders, one or two sides): every track then formats in place. Measured with

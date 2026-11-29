@@ -144,6 +144,11 @@ static void test_kind_comes_from_the_extension_in_any_case(void) {
     TEST_ASSERT_EQUAL(DISK_IMAGE_IMD, k);
     TEST_ASSERT_TRUE(disk_image_kind_from_name("games/Dragon.Hfe", &k));
     TEST_ASSERT_EQUAL(DISK_IMAGE_HFE, k);
+    TEST_ASSERT_TRUE(disk_image_kind_from_name("BASIC-disk1.IMG", &k));
+    TEST_ASSERT_EQUAL(DISK_IMAGE_IMG, k);
+    TEST_ASSERT_EQUAL_STRING("IMG", disk_image_kind_name(DISK_IMAGE_IMG));
+    TEST_ASSERT_EQUAL_STRING("IMD", disk_image_kind_name(DISK_IMAGE_IMD));
+    TEST_ASSERT_EQUAL_STRING("HFE", disk_image_kind_name(DISK_IMAGE_HFE));
 }
 
 static void test_other_names_are_not_images(void) {
@@ -153,6 +158,7 @@ static void test_other_names_are_not_images(void) {
     TEST_ASSERT_FALSE(disk_image_kind_from_name("a.imd.txt", &k));
     TEST_ASSERT_FALSE(disk_image_kind_from_name("a.im", &k));
     TEST_ASSERT_FALSE(disk_image_kind_from_name("a.imdx", &k));
+    TEST_ASSERT_FALSE(disk_image_kind_from_name("a.ima", &k));
     TEST_ASSERT_FALSE(disk_image_kind_from_name("", &k));
 }
 
@@ -358,6 +364,67 @@ static void test_hfe_open_is_done_at_begin(void) {
     TEST_ASSERT_EQUAL_UINT(40, disk_image_cylinders(&im));
 }
 
+/* --- IMG ------------------------------------------------------------------------------------------- */
+
+/* A double-density, one-sided RM disc (disk_img.h): 2048 + 39 x 4608 bytes. Its contents don't matter here. */
+#define IMG_DD1S 181760u
+
+static bool z_read(void *ctx, uint32_t off, void *buf, uint32_t len) {
+    (void)ctx;
+    if (off > IMG_DD1S || len > IMG_DD1S - off) return false;
+    memset(buf, (int)(off >> 9), len);
+    return true;
+}
+static unsigned z_writes;
+static bool z_write(void *ctx, uint32_t off, const void *buf, uint32_t len) {
+    (void)ctx;
+    (void)buf;
+    if (off > IMG_DD1S || len > IMG_DD1S - off) return false;
+    z_writes++;
+    return true;
+}
+static const disk_image_io_t io_img = {NULL, z_read, z_write, NULL, NULL, NULL, NULL};
+
+static void test_img_opens_at_begin_with_its_cylinders_and_saves_in_place(void) {
+    disk_image_t im;
+    bool done = false;
+    z_writes = 0;
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_open_begin(&im, DISK_IMAGE_IMG, &io_img, IMG_DD1S, false, NULL, 0));
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_open_step(&im, &done));
+    TEST_ASSERT_TRUE(done);
+    TEST_ASSERT_EQUAL_UINT(40, disk_image_cylinders(&im));
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_load(&im, 1, 0, &t));
+    TEST_ASSERT_EQUAL_UINT8(9, t.count);
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_save(&im, &t));
+    TEST_ASSERT_EQUAL_UINT(1, z_writes);
+}
+
+static void test_an_img_of_another_size_is_a_format_error(void) {
+    disk_image_t im;
+    TEST_ASSERT_EQUAL(DISK_ERR_FORMAT, disk_image_open(&im, DISK_IMAGE_IMG, &io_img, 737280, false, NULL, 0));
+}
+
+static void test_an_img_track_of_another_shape_is_a_layout_error(void) {
+    disk_image_t im;
+    z_writes = 0;
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_open(&im, DISK_IMAGE_IMG, &io_img, IMG_DD1S, false, NULL, 0));
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_load(&im, 0, 0, &t)); /* 16 x 128 FM */
+    t.cyl = 1;                                                  /* where 9 x 512 MFM belongs */
+    for (unsigned i = 0; i < t.count; i++)
+        t.secs[i].c = 1;
+    TEST_ASSERT_EQUAL(DISK_ERR_LAYOUT, disk_image_save(&im, &t));
+    TEST_ASSERT_EQUAL_UINT(0, z_writes);
+}
+
+static void test_a_write_protected_img_refuses_saves(void) {
+    disk_image_t im;
+    z_writes = 0;
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_open(&im, DISK_IMAGE_IMG, &io_img, IMG_DD1S, true, NULL, 0));
+    TEST_ASSERT_EQUAL(DISK_OK, disk_image_load(&im, 1, 0, &t));
+    TEST_ASSERT_EQUAL(DISK_ERR_READ_ONLY, disk_image_save(&im, &t));
+    TEST_ASSERT_EQUAL_UINT(0, z_writes);
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_kind_comes_from_the_extension_in_any_case);
@@ -376,5 +443,9 @@ int main(void) {
     RUN_TEST(test_a_write_protected_hfe_refuses_saves);
     RUN_TEST(test_imd_opens_in_steps_one_track_at_a_time);
     RUN_TEST(test_hfe_open_is_done_at_begin);
+    RUN_TEST(test_img_opens_at_begin_with_its_cylinders_and_saves_in_place);
+    RUN_TEST(test_an_img_of_another_size_is_a_format_error);
+    RUN_TEST(test_an_img_track_of_another_shape_is_a_layout_error);
+    RUN_TEST(test_a_write_protected_img_refuses_saves);
     return UNITY_END();
 }

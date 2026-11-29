@@ -58,7 +58,7 @@
  * The settings menu (core/ui.h) changes the options that are a choice from a list (config_item_t), and writes each
  * change into RMFE.CFG (config_set_line), keeping the rest of the file as it was.
  *
- * The images listed (for init, and later the display) are as in FlashFloppy's native mode: .imd and .hfe files,
+ * The images listed (for init, and later the display) are as in FlashFloppy's native mode: .imd, .hfe and .img files,
  * leaving out names starting with "." and hidden files, sorted by name ignoring case.
  */
 #ifndef RMFE_CORE_CONFIG_H

@@ -199,7 +199,7 @@ static void draw_home(ui_t *u) {
         set_rowf(u, row, attr, "%c: %s", 'A' + (int)d, first);
         set_rowf(u, row + 1, attr, "   %s", second);
         if (dr->present) {
-            set_rowf(u, row + 2, UI_ATTR_FAINT, "   %s, %u cylinders%s", dr->hfe ? "HFE" : "IMD", dr->cylinders,
+            set_rowf(u, row + 2, UI_ATTR_FAINT, "   %s, %u cylinders%s", disk_image_kind_name(dr->kind), dr->cylinders,
                      dr->read_only ? ", write-protected" : "");
         } else {
             set_row(u, row + 2, UI_ATTR_FAINT, "");

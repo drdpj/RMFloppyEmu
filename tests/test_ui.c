@@ -30,12 +30,12 @@ static ui_unit_t unit;
 static uint32_t now;
 static ui_request_t req;
 
-static void drive(unsigned d, const char *path, bool hfe, unsigned cyls, bool ro) {
+static void drive(unsigned d, const char *path, disk_image_kind_t kind, unsigned cyls, bool ro) {
     ui_drive_t *dr = &unit.drive[d];
     memset(dr, 0, sizeof *dr);
     if (!path) return;
     dr->present = true;
-    dr->hfe = hfe;
+    dr->kind = kind;
     dr->cylinders = cyls;
     dr->read_only = ro;
     strcpy(dr->path, path);
@@ -103,8 +103,8 @@ static void list_done(const char *const *names, unsigned n) {
 /* --- home ------------------------------------------------------------------------------------------------ */
 
 static void test_home_shows_each_drive_with_its_kind_and_no_cursor_until_the_knob_is_used(void) {
-    drive(0, "games/Dragon World.IMD", false, 40, false);
-    drive(1, "work.hfe", true, 80, true);
+    drive(0, "games/Dragon World.IMD", DISK_IMAGE_IMD, 40, false);
+    drive(1, "work.hfe", DISK_IMAGE_HFE, 80, true);
     ui_set_unit(&u, &unit);
     row_is(0, UI_ATTR_TITLE, " RMFloppyEmu");
     row_is(2, UI_ATTR_NORMAL, "A: games/Dragon World.IMD");
@@ -119,6 +119,13 @@ static void test_home_shows_each_drive_with_its_kind_and_no_cursor_until_the_kno
     row_is(2, UI_ATTR_CURSOR, "A: games/Dragon World.IMD");
     row_is(3, UI_ATTR_CURSOR, "");
     row_is(6, UI_ATTR_NORMAL, "B: work.hfe");
+}
+
+static void test_home_shows_a_raw_image_as_img(void) {
+    drive(0, "BASIC-disk1.img", DISK_IMAGE_IMG, 80, false);
+    ui_set_unit(&u, &unit);
+    row_is(2, UI_ATTR_NORMAL, "A: BASIC-disk1.img");
+    row_is(4, UI_ATTR_FAINT, "   IMG, 80 cylinders");
 }
 
 static void test_the_first_turn_only_shows_the_cursor_and_it_hides_again_without_the_knob(void) {
@@ -155,7 +162,7 @@ static void test_a_long_path_runs_onto_the_next_row_and_ends_in_an_ellipsis_if_s
     for (unsigned i = 0; i < 80; i++)
         path[i] = (char)('a' + i % 26u);
     path[80] = '\0';
-    drive(0, path, false, 40, false);
+    drive(0, path, DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     char want2[41] = "A: ", want3[41] = "   ";
     memcpy(want2 + 3, path, 37);
@@ -203,7 +210,7 @@ static void test_only_rows_that_change_are_dirty(void) {
 
 static void test_press_lists_the_folder_of_the_drives_image(void) {
     show_cursor();
-    drive(0, "games/x.imd", false, 40, false);
+    drive(0, "games/x.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     event(ROTARY_PRESS);
     take(UI_REQ_LIST, 0, "games");
@@ -217,7 +224,7 @@ static void test_press_lists_the_folder_of_the_drives_image(void) {
 
 static void test_the_list_comes_sorted_with_the_cursor_on_the_drives_image(void) {
     show_cursor();
-    drive(0, "games/x.imd", false, 40, false);
+    drive(0, "games/x.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     event(ROTARY_PRESS);
     take(UI_REQ_LIST, 0, "games");
@@ -264,7 +271,7 @@ static void test_choosing_an_image_asks_for_it_and_goes_home_to_wait(void) {
     row_is(14, UI_ATTR_FAINT, " Working...");
     tick(UI_MESSAGE_MS * 2); /* the message stays while the request is out */
     row_is(13, UI_ATTR_NORMAL, " B: inserting...");
-    drive(1, "a.imd", false, 40, false);
+    drive(1, "a.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     ui_request_done(&u, true, NULL, now);
     row_is(6, UI_ATTR_CURSOR, "B: a.imd");
@@ -290,7 +297,7 @@ static void test_a_failed_insert_says_why(void) {
 
 static void test_the_image_in_the_other_drive_is_marked_and_refused(void) {
     show_cursor();
-    drive(0, "a.imd", false, 40, false);
+    drive(0, "a.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     event(ROTARY_CW);
     event(ROTARY_PRESS); /* drive B */
@@ -306,7 +313,7 @@ static void test_the_image_in_the_other_drive_is_marked_and_refused(void) {
 
 static void test_choosing_the_image_already_in_the_drive_just_goes_home(void) {
     show_cursor();
-    drive(0, "a.imd", false, 40, false);
+    drive(0, "a.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     event(ROTARY_PRESS);
     take(UI_REQ_LIST, 0, "");
@@ -356,7 +363,7 @@ static void test_an_image_in_a_folder_is_asked_for_by_its_whole_path(void) {
 
 static void test_eject_asks_to_empty_the_drive(void) {
     show_cursor();
-    drive(0, "a.imd", false, 40, false);
+    drive(0, "a.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     event(ROTARY_PRESS);
     take(UI_REQ_LIST, 0, "");
@@ -367,7 +374,7 @@ static void test_eject_asks_to_empty_the_drive(void) {
     event(ROTARY_PRESS);
     take(UI_REQ_EJECT, 0, "");
     row_is(13, UI_ATTR_NORMAL, " A: emptying...");
-    drive(0, NULL, false, 0, false);
+    drive(0, NULL, DISK_IMAGE_IMD, 0, false);
     ui_set_unit(&u, &unit);
     ui_request_done(&u, true, NULL, now);
     row_is(2, UI_ATTR_CURSOR, "A: (empty)");
@@ -612,8 +619,8 @@ static void blank_from(unsigned first) {
 }
 
 static void test_oled_64_home_has_each_drive_over_its_path_with_a_dot_and_a_status_line(void) {
-    drive(0, "games/Dragon World.IMD", false, 40, false);
-    drive(1, "work.hfe", true, 80, true);
+    drive(0, "games/Dragon World.IMD", DISK_IMAGE_IMD, 40, false);
+    drive(1, "work.hfe", DISK_IMAGE_HFE, 80, true);
     ui_set_unit(&u, &unit);
     oled(UI_LAYOUT_OLED_64);
     row_is(0, UI_ATTR_NORMAL, "A: \x02");               /* no cursor until the knob is used */
@@ -701,7 +708,7 @@ static void test_oled_no_card_or_rom_is_a_warning_on_the_status_line(void) {
 }
 
 static void test_oled_a_long_path_scrolls_once_when_the_cursor_comes_to_it_then_stays(void) {
-    drive(0, "games/Dragon World.IMD", false, 40, false); /* 22 characters in 17: 5 steps */
+    drive(0, "games/Dragon World.IMD", DISK_IMAGE_IMD, 40, false); /* 22 characters in 17: 5 steps */
     ui_set_unit(&u, &unit);
     oled(UI_LAYOUT_OLED_64);
     tick(UI_SCROLL_PAUSE_MS + 2 * UI_SCROLL_STEP_MS);
@@ -718,7 +725,7 @@ static void test_oled_a_long_path_scrolls_once_when_the_cursor_comes_to_it_then_
 }
 
 static void test_oled_64_choosing_has_a_title_three_rows_and_where_on_the_status_line(void) {
-    drive(0, "games/b.imd", false, 40, false);
+    drive(0, "games/b.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     oled(UI_LAYOUT_OLED_64);
     event(ROTARY_PRESS); /* shows the cursor */
@@ -760,7 +767,7 @@ static void test_oled_a_long_name_in_the_list_scrolls_once(void) {
 
 static void test_oled_a_long_folder_is_cut_from_the_left(void) {
     oled(UI_LAYOUT_OLED_64);
-    drive(0, "abcdefghij/klmnopqrst/x.imd", false, 40, false);
+    drive(0, "abcdefghij/klmnopqrst/x.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     event(ROTARY_PRESS);
     event(ROTARY_PRESS);
@@ -771,7 +778,7 @@ static void test_oled_a_long_folder_is_cut_from_the_left(void) {
 }
 
 static void test_oled_a_long_message_scrolls_once_on_the_status_line(void) {
-    drive(1, "x.imd", false, 40, false);
+    drive(1, "x.imd", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     oled(UI_LAYOUT_OLED_64);
     event(ROTARY_PRESS);
@@ -810,7 +817,7 @@ static void test_oled_coming_home_from_choosing_shows_the_cursor_but_leaving_by_
 }
 
 static void test_oled_32_home_has_a_row_a_drive_and_a_wide_status_line(void) {
-    drive(0, "games/Dragon World.IMD", false, 40, false);
+    drive(0, "games/Dragon World.IMD", DISK_IMAGE_IMD, 40, false);
     ui_set_unit(&u, &unit);
     oled(UI_LAYOUT_OLED_32);
     row_is(0, UI_ATTR_NORMAL, "A\x02 games/Dragon W\x03"); /* 15 columns after "A* " */
@@ -1086,6 +1093,7 @@ static void test_oled_the_card_on_usb_is_a_warning_on_the_status_line(void) {
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_home_shows_each_drive_with_its_kind_and_no_cursor_until_the_knob_is_used);
+    RUN_TEST(test_home_shows_a_raw_image_as_img);
     RUN_TEST(test_the_first_turn_only_shows_the_cursor_and_it_hides_again_without_the_knob);
     RUN_TEST(test_the_first_press_only_shows_the_cursor);
     RUN_TEST(test_an_empty_drive_says_so);

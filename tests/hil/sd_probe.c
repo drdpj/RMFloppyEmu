@@ -49,7 +49,7 @@ static bool is_image(const char *name) {
     size_t n = strlen(name);
     if (n < 4) return false;
     const char *ext = name + n - 4;
-    return !strcasecmp(ext, ".imd") || !strcasecmp(ext, ".hfe");
+    return !strcasecmp(ext, ".imd") || !strcasecmp(ext, ".hfe") || !strcasecmp(ext, ".img");
 }
 
 static void read_whole(const char *name) {

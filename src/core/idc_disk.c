@@ -430,21 +430,10 @@ link_status_t idc_cmd_probe(idc_t *d) {
 /*
  * 0C format / 0D verify a track [IDC3 0d01, 0d35]: drive, track, the sector count (must be the format's:
  * 16 FM, 9 MFM, else status 20), status, then that many sector IDs in the order they are laid down.
- * 0C writes a fresh track (E5 data; recorded C = track, H = 0 as RM's IDC writes it) at once; 0D reads
- * each listed ID and reports the first failure [IDC3 04e8].
- *
- * The sectors lie where the IDC's Write Track puts them, from its track templates: FM [IDC3 036d, 085b]
- * 73 bytes of gap 4a, index mark and gap 1, then 188 bytes a sector (gap 3 is 27 x FF); MFM [IDC3 0409,
- * 08a1] 146 bytes, then 654 a sector (gap 3 is 80 x 4E). A position is the sector's ID mark, 6 (FM) or
- * 15 (MFM) bytes into it.
+ * 0C writes a fresh track (E5 data; recorded C = track, H = 0 as RM's IDC writes it) at once, each sector where
+ * the IDC's Write Track puts it (disk_rm_format_pos); 0D reads each listed ID and reports the first failure
+ * [IDC3 04e8].
  */
-#define FMT_FM_FIRST_MARK  (73u + 6u)
-#define FMT_FM_SECTOR      188u
-#define FMT_FM_CELLS       32u /* per byte at 125 kbit/s */
-#define FMT_MFM_FIRST_MARK (146u + 15u)
-#define FMT_MFM_SECTOR     654u
-#define FMT_MFM_CELLS      16u /* per byte at 250 kbit/s */
-
 link_status_t idc_cmd_format(idc_t *d, bool verify_only) {
     target_t tg;
     uint8_t track, n;
@@ -490,8 +479,7 @@ link_status_t idc_cmd_format(idc_t *d, bool verify_only) {
                                .r = ids[i],
                                .n = tg.mfm ? 2u : 0u,
                                .size = size,
-                               .pos = tg.mfm ? (FMT_MFM_FIRST_MARK + FMT_MFM_SECTOR * i) * FMT_MFM_CELLS
-                                             : (FMT_FM_FIRST_MARK + FMT_FM_SECTOR * i) * FMT_FM_CELLS};
+                               .pos = disk_rm_format_pos(!tg.mfm, i)};
             if (disk_track_add(t, &s, NULL) != DISK_OK) break;
             memset(t->data + t->secs[t->count - 1].data_off, 0xE5, size);
         }

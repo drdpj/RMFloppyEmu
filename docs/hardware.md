@@ -14,9 +14,9 @@ as wired below, is B changing before A.
 
 - **Two drives**, as the MD1/MQ2 dual unit (and MAME's `rm_mq2`). Each side of a disc is a CP/M drive: the first
   drive holds A: and C:, the second B: and D: (`docs/protocol.md`, "The drive byte").
-- **Images on an SD card**, IMD and HFE, chosen per drive on the display with a rotary encoder.
-- **Writes supported for both formats, safely.** An IMD is rewritten to a temporary file and renamed into place. An
-  HFE has the written track re-encoded in place, which needs a C FM/MFM encoder in `src/flux` (useful to Disk
+- **Images on an SD card**, IMD, HFE and raw IMG (RM's formats, as FlashFloppy serves them), chosen per drive on the display with a rotary encoder.
+- **Writes supported for every format, safely.** An IMD is rewritten to a temporary file and renamed into place. An
+  IMG has the sectors written in place. An HFE has the written track re-encoded in place, which needs a C FM/MFM encoder in `src/flux` (useful to Disk
   Wrangler too).
 - **The IDC ROM lives on the SD card too** (owner, 2026-11-20): an 8 KB image, `IDC.ROM` in the card's root (or the
   first `*.ROM` that `idc_find_boot_block()` recognises, so IDC3 and IDC5 both work). Use IDC 3.1 (`IDC3-1I`), the
@@ -332,4 +332,4 @@ gives the PC the card if `usb-storage = yes` (`docs/sd-card.md`).
   GP24, the board's VBUS sense, tells them apart. The device uses pid.codes' test IDs (`1209:0001`) for now.
 - **Images:** each drive presents one track at a time, loaded from the SD card on demand: sectors in rotational
   order, with positions and data. HFE goes through `src/flux` decoding; IMD is parsed and its sectors placed with
-  standard IBM gaps. A whole disc (368 KB of data) doesn't fit twice in 520 KB of RAM.
+  standard IBM gaps; IMG's layout comes from its size, its sectors placed where RM's FORMAT puts them. A whole disc (368 KB of data) doesn't fit twice in 520 KB of RAM.

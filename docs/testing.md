@@ -81,7 +81,7 @@ timeout 900 tests/pico/run_on_target.py build-pico-tests [test_<module> ...] [--
 - **Tests that need `testdata/` can't run on the target.** They call `RMFE_NEEDS_TESTDATA()`
   (`tests/support/testdata.h`) before reading it. On the PC this does nothing, and missing data still fails. On the
   target, Unity reports the test as `IGNORE: needs testdata/: not run on the target`, and the script lists each one
-  by name. There are 8: the `test_real_*` tests in `test_disk`, `test_disk_write` and `test_idc`.
+  by name. There are 10: the `test_real_*` tests in `test_disk`, `test_disk_img`, `test_disk_write` and `test_idc`.
 - **Tests of `src/pico`** are in `tests/pico/test_<module>.c`, run only there, and are built with the `src/pico` files
   they test. `test_link_uart` checks the 480Z link driver with no wiring. The UART runs in the PL011's internal
   loopback, and the test plays the 480Z's RTS and DTR by driving those input pins. It checks: 8E1; the three baud

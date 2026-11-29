@@ -271,8 +271,8 @@ static bool open_begin(sd_drive_t *d, char letter, const char *path, const confi
     d->present = false;
     disk_image_kind_t kind;
     if (strlen(path) >= sizeof d->path || !disk_image_kind_from_name(path, &kind)) {
-        printf("SD: %c: %s isn't an IMD or HFE image\n", letter, path);
-        *why = "not an IMD or HFE image";
+        printf("SD: %c: %s isn't an IMD, HFE or IMG image\n", letter, path);
+        *why = "not an IMD, HFE or IMG";
         return false;
     }
     snprintf(d->new_path, sizeof d->new_path, "%s%s", path, NEW_SUFFIX);
@@ -303,6 +303,13 @@ static bool open_begin(sd_drive_t *d, char letter, const char *path, const confi
     d->io = (disk_image_io_t){d, d_read, d_write, d_replace_begin, d_replace_sink, d_replace_commit, d_replace_abort};
     disk_status_t st =
         disk_image_open_begin(&d->img, kind, &d->io, (uint32_t)f_size(&d->f), read_only, cells, sizeof cells);
+    if (st == DISK_ERR_FORMAT && kind == DISK_IMAGE_IMG) {
+        unsigned long len = (unsigned long)f_size(&d->f);
+        (void)f_close(&d->f);
+        printf("SD: %c: %s is %lu bytes, not the size of an RM disc (docs/sd-card.md)\n", letter, path, len);
+        *why = "not an RM disc's size";
+        return false;
+    }
     if (st != DISK_OK) {
         (void)f_close(&d->f);
         printf("SD: %c: %s isn't a usable image (%d)\n", letter, path, st);
@@ -327,7 +334,7 @@ static bool open_step(sd_drive_t *d, bool *done, const char **why) {
 static void open_finish(sd_drive_t *d) {
     d->present = true;
     d->index_us = time_us_64();
-    printf("SD: %c: %s (%s, %u cylinders%s)\n", d->letter, d->path, d->img.kind == DISK_IMAGE_HFE ? "HFE" : "IMD",
+    printf("SD: %c: %s (%s, %u cylinders%s)\n", d->letter, d->path, disk_image_kind_name(d->img.kind),
            disk_image_cylinders(&d->img), d->img.read_only ? ", write-protected" : "");
 }
 
@@ -653,7 +660,7 @@ void sd_store_unit(ui_unit_t *u) {
         if (!d || !d->present) continue;
         out->present = true;
         out->read_only = d->img.read_only;
-        out->hfe = d->img.kind == DISK_IMAGE_HFE;
+        out->kind = d->img.kind;
         out->cylinders = disk_image_cylinders(&d->img);
         strcpy(out->path, d->path);
     }

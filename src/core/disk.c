@@ -21,6 +21,18 @@
 
 #include "core/rmfe_assert.h"
 
+#define FMT_FM_FIRST_MARK  (73u + 6u)
+#define FMT_FM_SECTOR      188u
+#define FMT_FM_CELLS       32u /* per byte at 125 kbit/s */
+#define FMT_MFM_FIRST_MARK (146u + 15u)
+#define FMT_MFM_SECTOR     654u
+#define FMT_MFM_CELLS      16u /* per byte at 250 kbit/s */
+
+uint32_t disk_rm_format_pos(bool fm, unsigned i) {
+    return fm ? (FMT_FM_FIRST_MARK + FMT_FM_SECTOR * i) * FMT_FM_CELLS
+              : (FMT_MFM_FIRST_MARK + FMT_MFM_SECTOR * i) * FMT_MFM_CELLS;
+}
+
 void disk_track_clear(disk_track_t *t, uint8_t cyl, uint8_t side) {
     t->cyl = cyl;
     t->side = side;

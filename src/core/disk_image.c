@@ -41,7 +41,23 @@ bool disk_image_kind_from_name(const char *name, disk_image_kind_t *kind) {
         *kind = DISK_IMAGE_HFE;
         return true;
     }
+    if (ext_is(dot, ".img")) {
+        *kind = DISK_IMAGE_IMG;
+        return true;
+    }
     return false;
+}
+
+const char *disk_image_kind_name(disk_image_kind_t kind) {
+    switch (kind) {
+        case DISK_IMAGE_IMD:
+            return "IMD";
+        case DISK_IMAGE_HFE:
+            return "HFE";
+        case DISK_IMAGE_IMG:
+            return "IMG";
+    }
+    return "?";
 }
 
 disk_status_t disk_image_open_begin(disk_image_t *im, disk_image_kind_t kind, const disk_image_io_t *io,
@@ -55,6 +71,8 @@ disk_status_t disk_image_open_begin(disk_image_t *im, disk_image_kind_t kind, co
             return disk_imd_open_begin(&im->imd, io->read, io->ctx, file_len);
         case DISK_IMAGE_HFE:
             return disk_hfe_open(&im->hfe, io->read, io->ctx, cells, cells_cap); /* the header: one read */
+        case DISK_IMAGE_IMG:
+            return disk_img_open(&im->img, io->read, io->ctx, file_len); /* from the size: no reads */
     }
     return DISK_ERR_FORMAT;
 }
@@ -65,6 +83,7 @@ disk_status_t disk_image_open_step(disk_image_t *im, bool *done) {
         case DISK_IMAGE_IMD:
             return disk_imd_open_step(&im->imd, done);
         case DISK_IMAGE_HFE:
+        case DISK_IMAGE_IMG:
             *done = true;
             return DISK_OK;
     }
@@ -85,6 +104,8 @@ unsigned disk_image_cylinders(const disk_image_t *im) {
             return im->imd.cylinders;
         case DISK_IMAGE_HFE:
             return im->hfe.hfe.cylinders;
+        case DISK_IMAGE_IMG:
+            return im->img.cylinders;
     }
     return 0;
 }
@@ -95,6 +116,8 @@ disk_status_t disk_image_load(disk_image_t *im, unsigned cyl, unsigned side, dis
             return disk_imd_load(&im->imd, cyl, side, out);
         case DISK_IMAGE_HFE:
             return disk_hfe_load(&im->hfe, cyl, side, out);
+        case DISK_IMAGE_IMG:
+            return disk_img_load(&im->img, cyl, side, out);
     }
     return DISK_ERR_FORMAT;
 }
@@ -122,6 +145,8 @@ disk_status_t disk_image_save(disk_image_t *im, const disk_track_t *t) {
         }
         case DISK_IMAGE_HFE:
             return disk_hfe_save(&im->hfe, im->io->write, im->io->ctx, t);
+        case DISK_IMAGE_IMG:
+            return disk_img_save(&im->img, im->io->write, im->io->ctx, t);
     }
     return DISK_ERR_FORMAT;
 }
