@@ -365,6 +365,7 @@ static void test_the_menus_options_are_the_list_options_with_their_values_in_the
         {CONFIG_ITEM_DRIVE_B, "drive-b", 3, {"auto", "40", "80"}},
         {CONFIG_ITEM_IMAGE_ON_STARTUP, "image-on-startup", 3, {"last", "static", "init"}},
         {CONFIG_ITEM_SHOW_COMMANDS, "show-commands", 2, {"yes", "no"}},
+        {CONFIG_ITEM_DISPLAY_OFF, "display-off-secs", 6, {"10", "30", "60", "120", "240", "255"}},
         {CONFIG_ITEM_FAST_BAUD, "fast-baud", 2, {"125000", "62500"}},
         {CONFIG_ITEM_BOOT_BAUD, "boot-baud", 2, {"125000", "62500"}},
         {CONFIG_ITEM_ROTARY,
@@ -407,6 +408,7 @@ static void test_the_defaults_read_as_the_first_choice_but_auto_drives_and_no_us
     TEST_ASSERT_EQUAL_UINT(0, config_item_get(&c, CONFIG_ITEM_DRIVE_A));       /* auto */
     TEST_ASSERT_EQUAL_UINT(0, config_item_get(&c, CONFIG_ITEM_IMAGE_ON_STARTUP));
     TEST_ASSERT_EQUAL_UINT(1, config_item_get(&c, CONFIG_ITEM_SHOW_COMMANDS));
+    TEST_ASSERT_EQUAL_UINT(2, config_item_get(&c, CONFIG_ITEM_DISPLAY_OFF)); /* 60: a minute */
     TEST_ASSERT_EQUAL_UINT(0, config_item_get(&c, CONFIG_ITEM_FAST_BAUD));
     TEST_ASSERT_EQUAL_UINT(0, config_item_get(&c, CONFIG_ITEM_ROTARY));
     parse("rotary = quarter,reverse\n");
@@ -498,6 +500,32 @@ static void test_the_rewritten_file_reads_as_the_setting_with_no_new_warnings(vo
     TEST_ASSERT_EQUAL_UINT(0, nwarn);
 }
 
+/* FlashFloppy's display-off-secs: 0-255 seconds, 255 never, 60 by default. */
+static void test_display_off_secs_is_60_by_default_and_takes_0_to_255(void) {
+    TEST_ASSERT_EQUAL_UINT(60, c.display_off_secs);
+    parse("display-off-secs = 0\n");
+    TEST_ASSERT_EQUAL_UINT(0, c.display_off_secs);
+    parse("display-off-secs = 255\n");
+    TEST_ASSERT_EQUAL_UINT(255, c.display_off_secs);
+    parse("Display-Off-Secs = \"45\"\n");
+    TEST_ASSERT_EQUAL_UINT(45, c.display_off_secs);
+    TEST_ASSERT_EQUAL_UINT(0, nwarn);
+    TEST_ASSERT_EQUAL_UINT(6, config_item_get(&c, CONFIG_ITEM_DISPLAY_OFF)); /* not one of the menu's: none */
+}
+
+static void test_display_off_secs_out_of_range_or_not_a_number_is_ignored(void) {
+    static const char *const bad[] = {"256", "1000", "-1", "", "ten", "6 0", "+5"};
+    for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        char line[64];
+        snprintf(line, sizeof line, "display-off-secs = %s\n", bad[i]);
+        config_defaults(&c);
+        nwarn = 0;
+        parse(line);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(1, nwarn, line);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(60, c.display_off_secs, line);
+    }
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_defaults_are_last_image_no_write_protect_auto_drives_and_idc_rom);
@@ -543,5 +571,7 @@ int main(void) {
     RUN_TEST(test_the_last_line_keeps_having_no_ending_when_it_is_the_one_set);
     RUN_TEST(test_a_result_too_big_is_refused);
     RUN_TEST(test_the_rewritten_file_reads_as_the_setting_with_no_new_warnings);
+    RUN_TEST(test_display_off_secs_is_60_by_default_and_takes_0_to_255);
+    RUN_TEST(test_display_off_secs_out_of_range_or_not_a_number_is_ignored);
     return UNITY_END();
 }

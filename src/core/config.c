@@ -91,6 +91,7 @@ void config_defaults(config_t *c) {
     c->display = CONFIG_DISPLAY_AUTO;
     c->display_rotate = false;
     c->usb_storage = false; /* a PC powering the unit would otherwise take the card at every start */
+    c->display_off_secs = CONFIG_DISPLAY_OFF_DEFAULT;
 }
 
 static void warn_line(config_warn_fn warn, void *ctx, unsigned line, const char *why) {
@@ -151,6 +152,19 @@ static bool parse_display(span_t v, config_display_t *kind, bool *rotate) {
     } else {
         return false;
     }
+    return true;
+}
+
+/* A whole number from 0 to max, in decimal. */
+static bool parse_number(span_t v, unsigned max, unsigned *out) {
+    if (v.n == 0) return false;
+    unsigned n = 0;
+    for (size_t i = 0; i < v.n; i++) {
+        if (!isdigit((unsigned char)v.p[i])) return false;
+        n = n * 10u + (unsigned)(v.p[i] - '0');
+        if (n > max) return false;
+    }
+    *out = n;
     return true;
 }
 
@@ -221,6 +235,10 @@ static const char *parse_option(config_t *c, span_t key, span_t v) {
         } else {
             return "usb-storage must be yes or no";
         }
+    } else if (is(key, "display-off-secs")) {
+        unsigned secs;
+        if (!parse_number(v, CONFIG_DISPLAY_OFF_NEVER, &secs)) return "display-off-secs must be 0 to 255 (255: never)";
+        c->display_off_secs = (uint8_t)secs;
     } else if (is(key, "rotary")) {
         config_rotary_t kind;
         bool reverse;
@@ -321,6 +339,11 @@ static const item_t items[CONFIG_ITEM_COUNT] = {
                                       3u,
                                       {{"last", "last"}, {"static", "static"}, {"init", "init"}}},
     [CONFIG_ITEM_SHOW_COMMANDS] = {"show-commands", "Show cmds", YES_NO},
+    [CONFIG_ITEM_DISPLAY_OFF] =
+        {"display-off-secs",
+         "Screen off",
+         6u,
+         {{"10", "10 s"}, {"30", "30 s"}, {"60", "1 min"}, {"120", "2 min"}, {"240", "4 min"}, {"255", "never"}}},
     [CONFIG_ITEM_FAST_BAUD] = {"fast-baud", "Fast baud", BAUDS},
     [CONFIG_ITEM_BOOT_BAUD] = {"boot-baud", "Boot baud", BAUDS},
     [CONFIG_ITEM_ROTARY] = {"rotary",
@@ -379,6 +402,15 @@ static unsigned baud(uint32_t b) {
     return b == LINK_BAUD_FAST ? 0u : b == LINK_BAUD_HALF ? 1u : 2u;
 }
 
+/* The menu's choice for the seconds, or 6 (none) for others RMFE.CFG may have. */
+static unsigned display_off(uint8_t secs) {
+    static const uint8_t choices[] = {10u, 30u, 60u, 120u, 240u, CONFIG_DISPLAY_OFF_NEVER};
+    unsigned k = 0;
+    while (k < sizeof choices && choices[k] != secs)
+        k++;
+    return k;
+}
+
 static unsigned drive_type(idc_drive_type_t t) {
     switch (t) {
         case IDC_DRIVE_FOLLOW_IMAGE:
@@ -407,6 +439,8 @@ unsigned config_item_get(const config_t *c, config_item_t item) {
             return c->image_on_startup <= CONFIG_STARTUP_INIT ? (unsigned)c->image_on_startup : 3u;
         case CONFIG_ITEM_SHOW_COMMANDS:
             return yes_no(c->show_commands);
+        case CONFIG_ITEM_DISPLAY_OFF:
+            return display_off(c->display_off_secs);
         case CONFIG_ITEM_FAST_BAUD:
             return baud(c->fast_baud);
         case CONFIG_ITEM_BOOT_BAUD:

@@ -238,6 +238,11 @@ bool oled_flush(void) {
     return ok;
 }
 
+void oled_power(bool on) {
+    const uint8_t cmd[] = {on ? CMD_DISPLAY_ON : CMD_DISPLAY_OFF};
+    (void)commands(cmd, sizeof cmd); /* counted in errors if not acknowledged */
+}
+
 uint32_t oled_errors(void) {
     return errors;
 }

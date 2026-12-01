@@ -79,6 +79,9 @@ A failed item blocks the release until it is fixed, or the owner explicitly acce
       and `RMFE.CFG` says `usb-storage = no` (2026-11-26, on the bench: the drive went from the PC, the unit
       re-read the card and put both images back)
 - [x] A USB charger on the socket: the unit keeps the card (2026-11-26)
+- [ ] The display goes dark a minute after the 480Z, the PC and the knob last did anything (TFT backlight off; an
+      OLED's panel off), and lights again for a disc access, a PC's access or the knob; the turn that lights it
+      changes nothing. `display-off-secs = 255` keeps it lit
 
 ## Robustness
 

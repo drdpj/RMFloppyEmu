@@ -546,6 +546,12 @@ static void draw(ui_t *u) {
     }
 }
 
+/* Something has happened: the display lights, and stays lit for display-off-secs from now. */
+static void happened(ui_t *u) {
+    u->last_happened = u->now;
+    u->dark = false;
+}
+
 static void say(ui_t *u, bool warn, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
@@ -553,6 +559,7 @@ static void say(ui_t *u, bool warn, const char *fmt, ...) {
     va_end(ap);
     u->message_warn = warn;
     u->message_since = u->now;
+    happened(u);
 }
 
 static bool busy(const ui_t *u) {
@@ -727,6 +734,7 @@ void ui_init(ui_t *u, dirlist_t *list, uint32_t now_ms) {
     u->last_input = now_ms;
     u->scroll_since = now_ms;
     u->usb_lit_until = now_ms; /* out */
+    u->last_happened = now_ms;
     config_defaults(&u->unit.config);
     for (unsigned row = 0; row < UI_ROWS; row++)
         u->screen.attr[row] = 0xFF; /* nothing drawn yet: every row is dirty */
@@ -756,12 +764,16 @@ void ui_set_activity(ui_t *u, const ui_activity_t *a, uint32_t now_ms) {
     u->now = now_ms;
     for (unsigned d = 0; d < IDC_PHYS_DRIVES; d++) {
         bool serving = a->busy && a->last.stage == IDC_ACT_DRIVE && a->last.drive == d;
-        if (a->drive_commands[d] != u->act.drive_commands[d] || serving) u->lit_until[d] = now_ms + UI_LIGHT_HOLD_MS;
+        if (a->drive_commands[d] != u->act.drive_commands[d] || serving) {
+            u->lit_until[d] = now_ms + UI_LIGHT_HOLD_MS;
+            happened(u);
+        }
     }
     bool usb_read = a->usb_reads != u->act.usb_reads, usb_write = a->usb_writes != u->act.usb_writes;
     if (usb_read || usb_write) {
         u->usb_lit_until = now_ms + UI_LIGHT_HOLD_MS;
         u->usb_writing = usb_write; /* both since the last call: the write is what matters */
+        happened(u);
     }
     u->act = *a;
     /* a command just started has no drive yet: keep the last one whole, rather than flicker */
@@ -774,6 +786,7 @@ void ui_set_activity(ui_t *u, const ui_activity_t *a, uint32_t now_ms) {
 
 void ui_set_unit(ui_t *u, const ui_unit_t *unit) {
     RMFE_ASSERT(u && unit);
+    if (memcmp(&u->unit, unit, sizeof *unit) != 0) happened(u);
     u->unit = *unit;
     if (u->mode == UI_CHOOSE && u->cursor >= item_count(u)) u->cursor = item_count(u) ? item_count(u) - 1u : 0u;
     draw(u);
@@ -783,6 +796,11 @@ void ui_event(ui_t *u, rotary_event_t e, uint32_t now_ms) {
     RMFE_ASSERT(u);
     u->now = now_ms;
     u->last_input = now_ms;
+    if (u->dark) { /* only lights it: nothing changes unseen */
+        happened(u);
+        return;
+    }
+    happened(u);
     switch (u->mode) {
         case UI_HOME:
             if (e == ROTARY_LONG_PRESS) { /* deliberate, so it needn't wake the cursor first */
@@ -846,6 +864,16 @@ void ui_event(ui_t *u, rotary_event_t e, uint32_t now_ms) {
     draw(u);
 }
 
+/* Nothing showing that is happening, and display-off-secs isn't never. */
+static bool quiet(const ui_t *u) {
+    if (u->unit.config.display_off_secs == CONFIG_DISPLAY_OFF_NEVER || u->message[0] || busy(u) || usb_lit(u))
+        return false;
+    for (unsigned d = 0; d < IDC_PHYS_DRIVES; d++) {
+        if (lit(u, d)) return false;
+    }
+    return true;
+}
+
 void ui_tick(ui_t *u, uint32_t now_ms) {
     RMFE_ASSERT(u);
     u->now = now_ms;
@@ -855,6 +883,7 @@ void ui_tick(ui_t *u, uint32_t now_ms) {
     }
     if (u->mode == UI_HOME && now_ms - u->last_input >= UI_CURSOR_MS) u->cursor_shown = false;
     if (u->message[0] && !busy(u) && now_ms - u->message_since >= UI_MESSAGE_MS) u->message[0] = '\0';
+    if (quiet(u) && now_ms - u->last_happened >= (uint32_t)u->unit.config.display_off_secs * 1000u) u->dark = true;
     draw(u);
 }
 
@@ -886,6 +915,7 @@ void ui_request_done(ui_t *u, bool ok, const char *message, uint32_t now_ms) {
     if (!u->request_in_flight) return;
     u->request_in_flight = false;
     u->now = now_ms;
+    happened(u);
     unsigned d = u->request.drive;
     switch (u->request.kind) {
         case UI_REQ_LIST:
@@ -928,4 +958,9 @@ void ui_request_done(ui_t *u, bool ok, const char *message, uint32_t now_ms) {
 void ui_drawn(ui_t *u) {
     RMFE_ASSERT(u);
     u->screen.dirty = 0;
+}
+
+bool ui_display_on(const ui_t *u) {
+    RMFE_ASSERT(u);
+    return !u->dark;
 }

@@ -104,6 +104,8 @@ idc-rom = IDC.ROM
 rotary = full
 # show-commands: yes | no
 show-commands = no
+# display-off-secs: 0-255 (255: never)
+display-off-secs = 60
 # fast-baud: 125000 | 62500
 fast-baud = 125000
 # boot-baud: 125000 | 62500
@@ -123,6 +125,7 @@ A `#` starts a comment only at the beginning of a line, because a path may conta
 | `drive-a`, `drive-b` | `auto`, `40`, `80` | `auto` | the drive's type, which a real IDC finds by stepping the head when a disc is logged in. `auto`: 80-track for an image of 43 cylinders or more |
 | `idc-rom` | a path | `IDC.ROM` | the IDC ROM image |
 | `show-commands` | `yes`, `no` | `no` | `yes`: the display also shows each command as the unit serves it (above) |
+| `display-off-secs` | `0` to `255` | `60` | as FlashFloppy's option: the display goes dark after this many seconds with nothing happening, its backlight off (TFT) or its panel off (OLED, which would otherwise burn in). Nothing happening is no drive's light or the PC's, no message, nothing being changed or loaded and no knob. Any of them lights it again; the turn or press that lights it does nothing else. `255`: never. `0`: as soon as nothing is happening |
 | `fast-baud` | `125000`, `62500` | `125000` | the rate the link goes fast to. `125000` is the IDC's. The 480Z takes the rate from the unit's reply to `00` (`docs/protocol.md`, "Framing and baud rate"), so `62500` works too, at about half the transfer speed, for an RS-232 interface that can't manage 125000. The level-3 and MAME-in-the-loop tests need `125000` |
 | `boot-baud` | `125000`, `62500` | `125000` | the same, only for the 480Z's ROS loading the boot block (the `00` before `FF`, which the unit tells by its parity: `docs/protocol.md`). `125000` is the IDC's, and MAME in the loop needs it. The block goes two bytes per DTR pulse, as the ROS takes it, so it takes about 0.9 s at either rate. `62500` is a fallback: before the unit paced the block, a real 480Z's ROS lost a byte of it at 125000 |
 | `display-type` | `auto`, `tft`, `oled-128x64`, `oled-128x32`; an OLED type optionally followed by `-rotate` | `auto` | the display, as FlashFloppy's option (which also has LCDs and more suffixes). `auto`: an OLED if one answers on I2C (at `0x3C` or `0x3D`), taken as 128 x 64, otherwise the TFT; FlashFloppy's `auto` takes an OLED as 128 x 32, so a 128 x 32 panel needs `oled-128x32`. `-rotate` turns an OLED's picture round 180 degrees. If an OLED is asked for and none answers, the TFT is used |
@@ -144,6 +147,7 @@ or half a minute without the knob, goes back home.
 | Drive A, Drive B | `drive-a`, `drive-b` |
 | Startup | `image-on-startup` |
 | Show cmds | `show-commands` |
+| Screen off | `display-off-secs` (10 s, 30 s, 1 min, 2 min, 4 min, never; another number in `RMFE.CFG` shows as `?`) |
 | Fast baud, Boot baud | `fast-baud`, `boot-baud` |
 | Knob | `rotary` (`full rev` is `full,reverse`) |
 
@@ -159,7 +163,7 @@ says it wasn't saved. When each takes effect:
   first). CP/M learns the drive's type when it logs the disc in, so type ^C afterwards.
 - `fast-baud`, `boot-baud`: at the 480Z's next `00`, which it sends when it resets or boots.
 - `image-on-startup`: at the next start, or when a card goes back in.
-- `show-commands`, `rotary`, `usb-storage`: at once.
+- `show-commands`, `display-off-secs`, `rotary`, `usb-storage`: at once.
 
 ## USB storage
 

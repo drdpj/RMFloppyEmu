@@ -888,13 +888,32 @@ static void test_a_long_press_at_home_opens_the_settings_with_each_value(void) {
     row_is(5, UI_ATTR_NORMAL, "  Drive B      auto");
     row_is(6, UI_ATTR_NORMAL, "  Startup      last");
     row_is(7, UI_ATTR_NORMAL, "  Show cmds    no");
-    row_is(8, UI_ATTR_NORMAL, "  Fast baud    125000");
-    row_is(9, UI_ATTR_NORMAL, "  Boot baud    125000");
-    row_is(10, UI_ATTR_NORMAL, "  Knob         full");
-    row_is(11, UI_ATTR_NORMAL, "");
+    row_is(8, UI_ATTR_NORMAL, "  Screen off   1 min");
+    row_is(9, UI_ATTR_NORMAL, "  Fast baud    125000");
+    row_is(10, UI_ATTR_NORMAL, "  Boot baud    125000");
+    row_is(11, UI_ATTR_NORMAL, "  Knob         full");
     row_is(12, UI_ATTR_NORMAL, "");
     row_is(14, UI_ATTR_FAINT, " Press: change. Hold: back");
     TEST_ASSERT_FALSE(ui_take_request(&u, &req));
+}
+
+static void test_the_screen_off_option_steps_through_its_times(void) {
+    event(ROTARY_LONG_PRESS);
+    for (unsigned i = 0; i < 6; i++)
+        event(ROTARY_CW);
+    row_is(1, UI_ATTR_FAINT, " RMFE.CFG: display-off-secs");
+    event(ROTARY_PRESS);
+    event(ROTARY_CCW);
+    event(ROTARY_CCW);
+    static const char *const want[] = {"<10 s>", "<30 s>", "<1 min>", "<2 min>", "<4 min>", "<never>"};
+    for (unsigned k = 0; k < 6; k++) {
+        char row[UI_COLS + 1];
+        snprintf(row, sizeof row, "  Screen off   %s", want[k]);
+        row_is(8, UI_ATTR_CURSOR, row);
+        event(ROTARY_CW);
+    }
+    event(ROTARY_PRESS);
+    take_set(CONFIG_ITEM_DISPLAY_OFF, 5);
 }
 
 static void test_settings_show_the_values_in_force(void) {
@@ -904,8 +923,8 @@ static void test_settings_show_the_values_in_force(void) {
     ui_set_unit(&u, &unit);
     event(ROTARY_LONG_PRESS);
     row_is(5, UI_ATTR_NORMAL, "  Drive B      80");
-    row_is(8, UI_ATTR_NORMAL, "  Fast baud    ?");
-    row_is(10, UI_ATTR_NORMAL, "  Knob         quarter rev");
+    row_is(9, UI_ATTR_NORMAL, "  Fast baud    ?");
+    row_is(11, UI_ATTR_NORMAL, "  Knob         quarter rev");
 }
 
 static void test_turning_picks_an_option_and_names_its_key_and_stops_at_the_ends(void) {
@@ -919,7 +938,7 @@ static void test_turning_picks_an_option_and_names_its_key_and_stops_at_the_ends
     row_is(1, UI_ATTR_FAINT, " RMFE.CFG: drive-a");
     for (unsigned i = 0; i < 10; i++)
         event(ROTARY_CW);
-    row_is(10, UI_ATTR_CURSOR, "  Knob         full");
+    row_is(11, UI_ATTR_CURSOR, "  Knob         full");
     row_is(1, UI_ATTR_FAINT, " RMFE.CFG: rotary");
 }
 
@@ -948,17 +967,17 @@ static void test_press_changes_a_value_with_the_knob_and_press_again_saves_it(vo
 
 static void test_each_choice_of_a_list_is_stepped_through(void) {
     event(ROTARY_LONG_PRESS);
-    for (unsigned i = 0; i < 8; i++)
+    for (unsigned i = 0; i < 9; i++)
         event(ROTARY_CW); /* the knob */
     event(ROTARY_PRESS);
     static const char *const want[] = {"<full>", "<half>", "<quarter>", "<full rev>", "<half rev>", "<quarter rev>"};
     for (unsigned k = 0; k < 6; k++) {
         char row[UI_COLS + 1];
         snprintf(row, sizeof row, "  Knob         %s", want[k]);
-        row_is(10, UI_ATTR_CURSOR, row);
+        row_is(11, UI_ATTR_CURSOR, row);
         event(ROTARY_CW);
     }
-    row_is(10, UI_ATTR_CURSOR, "  Knob         <quarter rev>");
+    row_is(11, UI_ATTR_CURSOR, "  Knob         <quarter rev>");
     event(ROTARY_PRESS);
     take_set(CONFIG_ITEM_ROTARY, 5);
 }
@@ -1059,7 +1078,7 @@ static void test_oled_64_settings_have_a_title_three_rows_and_the_key_on_the_sta
     event(ROTARY_PRESS);
     row_is(1, UI_ATTR_CURSOR, "USB storage   <no>");
     event(ROTARY_LONG_PRESS);
-    for (unsigned i = 0; i < 8; i++)
+    for (unsigned i = 0; i < 9; i++)
         event(ROTARY_CW);
     row_is(1, UI_ATTR_NORMAL, "Fast baud   125000");
     row_is(2, UI_ATTR_NORMAL, "Boot baud   125000");
@@ -1169,6 +1188,111 @@ static void test_oled_the_pc_light_is_on_the_status_line(void) {
     row_is(2, UI_ATTR_WARN, "On USB: PC reading");
 }
 
+/* --- the display going dark (display-off-secs) ---------------------------------------------------------- */
+
+/* FlashFloppy's default display-off-secs is 60 (docs/sd-card.md): dark a minute after the last thing that happened,
+ * which is just now (setUp's unit, or the test's last step). */
+static void go_dark(void) {
+    tick(60000u - 1u);
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+    tick(1);
+    TEST_ASSERT_FALSE(ui_display_on(&u));
+}
+
+static void test_the_display_goes_dark_a_minute_after_anything_happened(void) {
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+    go_dark();
+    tick(600000);
+    TEST_ASSERT_FALSE(ui_display_on(&u));
+}
+
+static void test_the_knob_in_the_dark_only_lights_it(void) {
+    go_dark();
+    ui_screen_t before = u.screen;
+    event(ROTARY_LONG_PRESS); /* would open the settings */
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+    TEST_ASSERT_EQUAL(UI_HOME, u.mode);
+    TEST_ASSERT_EQUAL_MEMORY(before.text, u.screen.text, sizeof before.text);
+    event(ROTARY_LONG_PRESS); /* lit: it does */
+    TEST_ASSERT_EQUAL(UI_SETTINGS, u.mode);
+}
+
+static void test_the_knob_keeps_it_lit_for_another_minute(void) {
+    tick(50000);
+    event(ROTARY_CW);
+    go_dark();
+}
+
+static void test_a_drive_light_lights_it_and_it_goes_dark_a_minute_after(void) {
+    memset(&act, 0, sizeof act);
+    ui_set_activity(&u, &act, now);
+    go_dark();
+    served(1, 0x02, false, 12);
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+    go_dark();
+}
+
+static void test_it_stays_lit_while_a_command_is_being_served(void) {
+    memset(&act, 0, sizeof act);
+    act.commands = 1;
+    act.busy = true;
+    act.last.stage = IDC_ACT_DRIVE;
+    act.last.has_drive = true;
+    act.last.drive = 0;
+    for (unsigned i = 0; i < 4000; i++) { /* 80 s, a tick every 20 ms */
+        now += 20;
+        ui_set_activity(&u, &act, now);
+        ui_tick(&u, now);
+        TEST_ASSERT_TRUE(ui_display_on(&u));
+    }
+}
+
+static void test_it_stays_lit_while_a_request_is_served_and_its_answer_shows(void) {
+    show_cursor();
+    event(ROTARY_PRESS);
+    take(UI_REQ_LIST, 0, "");
+    tick(120000);
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+    list_done(NULL, 0);
+    go_dark();
+}
+
+static void test_the_pc_light_lights_it(void) {
+    on_usb();
+    go_dark();
+    pc_reads();
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+}
+
+static void test_a_change_in_what_the_unit_holds_lights_it_and_the_same_again_does_not(void) {
+    go_dark();
+    ui_set_unit(&u, &unit);
+    TEST_ASSERT_FALSE(ui_display_on(&u));
+    unit.card = false;
+    ui_set_unit(&u, &unit);
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+}
+
+static void test_display_off_secs_sets_the_time_and_255_is_never(void) {
+    unit.config.display_off_secs = 10;
+    ui_set_unit(&u, &unit);
+    tick(9999);
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+    tick(1);
+    TEST_ASSERT_FALSE(ui_display_on(&u));
+    unit.config.display_off_secs = 0; /* as soon as nothing is happening */
+    ui_set_unit(&u, &unit);
+    TEST_ASSERT_TRUE(ui_display_on(&u));
+    tick(0);
+    TEST_ASSERT_FALSE(ui_display_on(&u));
+    unit.config.display_off_secs = CONFIG_DISPLAY_OFF_NEVER;
+    ui_set_unit(&u, &unit);
+    for (unsigned i = 0; i < 100; i++) {
+        tick(3600000);
+        TEST_ASSERT_TRUE(ui_display_on(&u));
+    }
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_home_shows_each_drive_with_its_kind_and_no_cursor_until_the_knob_is_used);
@@ -1224,6 +1348,7 @@ int main(void) {
     RUN_TEST(test_changing_the_layout_redraws_every_row);
     RUN_TEST(test_a_long_press_at_home_opens_the_settings_with_each_value);
     RUN_TEST(test_settings_show_the_values_in_force);
+    RUN_TEST(test_the_screen_off_option_steps_through_its_times);
     RUN_TEST(test_turning_picks_an_option_and_names_its_key_and_stops_at_the_ends);
     RUN_TEST(test_press_changes_a_value_with_the_knob_and_press_again_saves_it);
     RUN_TEST(test_each_choice_of_a_list_is_stepped_through);
@@ -1241,5 +1366,14 @@ int main(void) {
     RUN_TEST(test_the_pc_light_goes_out_when_the_card_comes_back);
     RUN_TEST(test_without_reads_or_writes_the_pc_light_stays_out);
     RUN_TEST(test_oled_the_pc_light_is_on_the_status_line);
+    RUN_TEST(test_the_display_goes_dark_a_minute_after_anything_happened);
+    RUN_TEST(test_the_knob_in_the_dark_only_lights_it);
+    RUN_TEST(test_the_knob_keeps_it_lit_for_another_minute);
+    RUN_TEST(test_a_drive_light_lights_it_and_it_goes_dark_a_minute_after);
+    RUN_TEST(test_it_stays_lit_while_a_command_is_being_served);
+    RUN_TEST(test_it_stays_lit_while_a_request_is_served_and_its_answer_shows);
+    RUN_TEST(test_the_pc_light_lights_it);
+    RUN_TEST(test_a_change_in_what_the_unit_holds_lights_it_and_the_same_again_does_not);
+    RUN_TEST(test_display_off_secs_sets_the_time_and_255_is_never);
     return UNITY_END();
 }

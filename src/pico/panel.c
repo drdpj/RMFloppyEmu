@@ -26,6 +26,10 @@
  * The display is the OLED if RMFE.CFG's display-type asks for one (or is auto) and one answers on I2C, otherwise
  * the TFT. On the OLED the menu's rows (core/ui.h, its OLED layouts) are 7 x 13 rows from the top, then the status
  * line at the bottom: under a rule in 5 x 8 on a 128 x 64 panel, in the last 6 rows in 4 x 6 on a 128 x 32.
+ *
+ * After display-off-secs with nothing happening, the menu says the display should go dark (core/ui.h,
+ * ui_display_on): the TFT's backlight goes off, or the OLED's panel (which would otherwise wear, its pixels burning
+ * in). Drawing goes on meanwhile, so it lights with the screen up to date.
  */
 #include "pico/panel.h"
 
@@ -71,6 +75,7 @@ static uint32_t tft_hz;
 static bool on_oled;
 static unsigned oled_height; /* 64 or 32 */
 static uint32_t oled_hz;
+static bool lit; /* the display is lit, as last set */
 
 _Static_assert(UI_DOT_LIT == OLED_DOT_FILLED && UI_DOT_OUT == OLED_DOT_HOLLOW && UI_ELLIPSIS == OLED_ELLIPSIS,
                "the menu's own characters are the OLED's");
@@ -187,6 +192,7 @@ static void console_key(uint32_t ms) {
                 uint8_t addr;
                 oled_height = oled_height == 64u ? 32u : 64u;
                 (void)oled_init(oled_height, settings->display_rotate, &addr, &oled_hz);
+                lit = true; /* oled_init lights it */
                 oled_layout();
                 printf("UI: OLED 128x%u until the next start\n", oled_height);
             }
@@ -280,6 +286,19 @@ static void draw(void) {
     tft_wait();
 }
 
+/* Lights the display or puts it out, as the menu says. */
+static void follow_dark(void) {
+    bool on = ui_display_on(&ui);
+    if (on == lit) return;
+    lit = on;
+    printf("UI: display %s\n", on ? "lit" : "dark");
+    if (on_oled) {
+        oled_power(on);
+    } else {
+        tft_backlight(on ? 100u : 0u);
+    }
+}
+
 static void oled_layout(void) {
     if (oled_height == 64u) oled_rule(oled_height - oled_font_height(OLED_FONT_5X8) - 2u); /* a blank row between */
     ui_set_layout(&ui, oled_height == 32u ? UI_LAYOUT_OLED_32 : UI_LAYOUT_OLED_64);
@@ -316,6 +335,7 @@ static void core1_main(void) {
     knob_init();
     draw();
     if (!on_oled) tft_backlight(100);
+    lit = true;
     uint32_t last_tick = ms;
     for (;;) {
         while (ring_tail != ring_head) {
@@ -336,6 +356,7 @@ static void core1_main(void) {
             ui_tick(&ui, ms);
         }
         draw();
+        follow_dark();
     }
 }
 

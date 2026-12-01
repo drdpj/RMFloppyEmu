@@ -67,6 +67,10 @@ void oled_rule(unsigned y);
 /* Sends the pages changed since the last flush. Returns false if any write wasn't acknowledged. */
 bool oled_flush(void);
 
+/* Switches the panel off (its pixels all dark) or back on; what it shows is kept, and oled_text and oled_flush go on
+ * working while it is off (datasheet, 0xAE/0xAF: "display OFF (sleep mode)"). */
+void oled_power(bool on);
+
 /* Writes not acknowledged since the start: an OLED unplugged, or a bad wire. */
 uint32_t oled_errors(void);
 

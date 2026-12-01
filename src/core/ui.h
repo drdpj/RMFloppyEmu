@@ -56,6 +56,13 @@
  * cursor is ("/GAMES  3 of 12"). A status that doesn't fit scrolls once, as a long name does. Rows after the status
  * line stay blank.
  *
+ * The display goes dark (ui_display_on, for the platform to switch off its backlight or panel) after RMFE.CFG's
+ * display-off-secs (ui_unit_t.config) with nothing happening, after FlashFloppy's option of the same name: no knob,
+ * no drive's or the PC's light, no message showing and no request being served. Then any of them lights it again:
+ * a drive's or the PC's light coming on, a message, what the unit holds changing, or the knob. The knob's event that
+ * lights it does only that, so a turn or press in the dark doesn't change anything unseen. The screen is kept up to
+ * date while dark. 255 seconds is never.
+ *
  * Deterministic: time comes in as milliseconds (wrapping is fine). Nothing is allocated.
  */
 #ifndef RMFE_CORE_UI_H
@@ -191,6 +198,8 @@ typedef struct {
     unsigned set_cursor, set_top; /* settings: the option picked, and the first shown */
     bool editing;                 /* its value is being changed */
     unsigned edit_choice;         /* to this */
+    uint32_t last_happened;       /* the last time something happened (ui_display_on) */
+    bool dark;                    /* the display is off */
 } ui_t;
 
 /* Starts at home, with no card, empty drives and the default settings until ui_set_unit(). list is the platform's,
@@ -227,5 +236,9 @@ void ui_request_done(ui_t *u, bool ok, const char *message, uint32_t now_ms);
 
 /* The platform has drawn the rows marked dirty. */
 void ui_drawn(ui_t *u);
+
+/* Whether the display should be lit: false after display-off-secs with nothing happening (see above). Changes only in
+ * the calls above. */
+bool ui_display_on(const ui_t *u);
 
 #endif

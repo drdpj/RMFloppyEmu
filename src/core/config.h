@@ -107,7 +107,11 @@ typedef struct {
     config_display_t display;
     bool display_rotate; /* an OLED turned 180 degrees */
     bool usb_storage;
+    uint8_t display_off_secs; /* CONFIG_DISPLAY_OFF_NEVER: never */
 } config_t;
+
+#define CONFIG_DISPLAY_OFF_DEFAULT 60u  /* FlashFloppy's default */
+#define CONFIG_DISPLAY_OFF_NEVER   255u /* and its "never" */
 
 /* Told of each line of RMFE.CFG that is ignored: its number (from 1) and why. */
 typedef void (*config_warn_fn)(void *ctx, unsigned line, const char *why);
@@ -140,6 +144,7 @@ typedef enum {
     CONFIG_ITEM_DRIVE_B,
     CONFIG_ITEM_IMAGE_ON_STARTUP,
     CONFIG_ITEM_SHOW_COMMANDS,
+    CONFIG_ITEM_DISPLAY_OFF,
     CONFIG_ITEM_FAST_BAUD,
     CONFIG_ITEM_BOOT_BAUD,
     CONFIG_ITEM_ROTARY,
@@ -159,8 +164,8 @@ unsigned config_item_choices(config_item_t item);
 const char *config_item_value(config_item_t item, unsigned choice);
 const char *config_item_choice_label(config_item_t item, unsigned choice);
 
-/* Which of the option's choices c holds: config_item_choices(item) if none (c isn't a set of settings that
- * config_defaults and config_parse could make). */
+/* Which of the option's choices c holds: config_item_choices(item) if none. That is a set of settings that
+ * config_defaults and config_parse couldn't make, or a display-off-secs from RMFE.CFG that isn't one of the menu's. */
 unsigned config_item_get(const config_t *c, config_item_t item);
 
 /* Sets the option to a choice, exactly as RMFE.CFG's "key = value" line would. */
