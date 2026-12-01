@@ -66,10 +66,14 @@
 
 /* Fastest first; clk_peri is 150 MHz, and the SPI divides it by an even number. */
 static const uint32_t clocks_hz[] = {37500000u, 25000000u, 18750000u, 12500000u};
-#define TFT_SOAK_STRIPS 16u
+#define TFT_SOAK_STRIPS    16u
+#define TFT_RESET_ATTEMPTS 3u
+#define RESET_EXTRA_MS     20u  /* more RESET low time with each retry */
+#define SETTLE_EXTRA_MS    100u /* and more wait after it */
 
 static int dma_chan = -1;
 static uint32_t write_hz;
+static tft_controller_t identified;         /* what answered at the last tft_init */
 static uint16_t line[2][TFT_W * TFT_ROW_H]; /* one sent by DMA while the other is drawn */
 static unsigned next_line;
 static bool sending; /* a DMA transfer, and the window it writes, may still be going */
@@ -218,6 +222,30 @@ static void out_pin(unsigned pin, bool level) {
     gpio_put(pin, level);
 }
 
+/* Reads the controller's ID registers, as it is after a reset or while it runs. */
+static tft_controller_t identify(void) {
+    uint8_t rddid[4], id4[3];
+    read_reg(CMD_RDDID, rddid, sizeof rddid);
+    for (unsigned i = 0; i < 3; i++) {
+        command1(CMD_ILI_INDEX, (uint8_t)(0x10u + i + 1u));
+        read_reg(CMD_ILI_RDID4, &id4[i], 1);
+    }
+    uint32_t w = (uint32_t)rddid[0] << 24 | (uint32_t)rddid[1] << 16 | (uint32_t)rddid[2] << 8 | rddid[3];
+    if (((w >> 7) & 0xFFFFFFu) == ST7789_RDDID) return TFT_ST7789;
+    if (id4[1] == 0x93u && id4[2] == 0x41u) return TFT_ILI9341;
+    return TFT_UNKNOWN;
+}
+
+/* Resets the controller and says what answers. Each retry holds RESET longer and waits longer after it: twice the
+ * controller has come up deaf (2026-11-22 and 12-01, after a power-up glitch), and a retry costs little. */
+static tft_controller_t reset_and_identify(unsigned attempt) {
+    gpio_put(TFT_PIN_RESET, 0);
+    sleep_ms(1u + RESET_EXTRA_MS * attempt); /* at least 10 us */
+    gpio_put(TFT_PIN_RESET, 1);
+    sleep_ms(120u + SETTLE_EXTRA_MS * attempt); /* both: 120 ms before SLPOUT */
+    return identify();
+}
+
 tft_controller_t tft_init(uint32_t *clock_hz) {
     gpio_set_function(TFT_PIN_LED, GPIO_FUNC_PWM);
     uint slice = pwm_gpio_to_slice_num(TFT_PIN_LED);
@@ -237,26 +265,15 @@ tft_controller_t tft_init(uint32_t *clock_hz) {
     gpio_set_function(TFT_PIN_MISO, GPIO_FUNC_SPI);
     gpio_pull_up(TFT_PIN_MISO); /* unconnected, it reads FF: no controller */
     if (dma_chan < 0) dma_chan = dma_claim_unused_channel(true);
+    tft_wait(); /* a DMA from before a re-init */
 
     sleep_ms(5);
-    gpio_put(TFT_PIN_RESET, 0);
-    sleep_ms(1); /* at least 10 us */
-    gpio_put(TFT_PIN_RESET, 1);
-    sleep_ms(120); /* both: 120 ms before SLPOUT */
-
-    uint8_t rddid[4], id4[3];
-    read_reg(CMD_RDDID, rddid, sizeof rddid);
-    for (unsigned i = 0; i < 3; i++) {
-        command1(CMD_ILI_INDEX, (uint8_t)(0x10u + i + 1u));
-        read_reg(CMD_ILI_RDID4, &id4[i], 1);
-    }
-    uint32_t w = (uint32_t)rddid[0] << 24 | (uint32_t)rddid[1] << 16 | (uint32_t)rddid[2] << 8 | rddid[3];
     tft_controller_t ctrl = TFT_UNKNOWN;
-    if (((w >> 7) & 0xFFFFFFu) == ST7789_RDDID) {
-        ctrl = TFT_ST7789;
-    } else if (id4[1] == 0x93u && id4[2] == 0x41u) {
-        ctrl = TFT_ILI9341;
+    for (unsigned attempt = 0; attempt < TFT_RESET_ATTEMPTS && ctrl == TFT_UNKNOWN; attempt++) {
+        ctrl = reset_and_identify(attempt);
+        if (ctrl == TFT_UNKNOWN && attempt + 1u < TFT_RESET_ATTEMPTS) printf("TFT: no answer to reset: trying again\n");
     }
+    identified = ctrl;
 
     command(CMD_SWRESET, NULL, 0);
     sleep_ms(150);
@@ -273,6 +290,12 @@ tft_controller_t tft_init(uint32_t *clock_hz) {
     fill(0, 0, TFT_W, TFT_H, 0);
     *clock_hz = write_hz;
     return ctrl;
+}
+
+bool tft_answering(void) {
+    if (identified == TFT_UNKNOWN) return true; /* nothing answered at start-up either: nothing to lose */
+    tft_wait();
+    return identify() == identified;
 }
 
 void tft_backlight(unsigned percent) {

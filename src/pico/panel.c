@@ -286,15 +286,37 @@ static void draw(void) {
     tft_wait();
 }
 
+/* The TFT's controller has twice come up deaf, needing a power cycle (a power-up glitch): so while it is lit, and
+ * before it is lit again after being dark, ask it for its ID, and if it doesn't answer (twice, so a bad read isn't
+ * taken for it) start it again and redraw. */
+#define TFT_CHECK_MS 5000u
+
+static void tft_recover_if_deaf(void) {
+    if (tft_answering() || tft_answering()) return;
+    printf("UI: display not answering: starting it again\n");
+    controller = tft_init(&tft_hz);
+    printf("UI: display %s, %lu kHz\n", controller == TFT_UNKNOWN ? "still not answering" : "answers again",
+           (unsigned long)(tft_hz / 1000u));
+    ui.screen.dirty = (1u << UI_ROWS) - 1u;
+    draw();
+    if (lit) tft_backlight(100u); /* tft_init put it out */
+}
+
 /* Lights the display or puts it out, as the menu says. */
-static void follow_dark(void) {
+static void follow_dark(uint32_t ms) {
+    static uint32_t last_check;
     bool on = ui_display_on(&ui);
+    if (!on_oled && on && ms - last_check >= TFT_CHECK_MS) {
+        last_check = ms;
+        tft_recover_if_deaf();
+    }
     if (on == lit) return;
     lit = on;
     printf("UI: display %s\n", on ? "lit" : "dark");
     if (on_oled) {
         oled_power(on);
     } else {
+        if (on) tft_recover_if_deaf(); /* before the light, so it never shows a white screen */
         tft_backlight(on ? 100u : 0u);
     }
 }
@@ -356,7 +378,7 @@ static void core1_main(void) {
             ui_tick(&ui, ms);
         }
         draw();
-        follow_dark();
+        follow_dark(ms);
     }
 }
 
