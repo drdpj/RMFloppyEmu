@@ -1,5 +1,5 @@
-/* RMFloppyEmu's FatFs configuration: the library's (third_party/no-OS-FatFS-SD-SDIO-SPI-RPi-Pico/src/include/
-/  ffconf.h, v3.6.2) with the one change marked "RMFloppyEmu". FatFs asks the application for this file; this
+/* RMFlopulator's FatFs configuration: the library's (third_party/no-OS-FatFS-SD-SDIO-SPI-RPi-Pico/src/include/
+/  ffconf.h, v3.6.2) with the one change marked "RMFlopulator". FatFs asks the application for this file; this
 /  directory comes before the library's on the include path (cmake/fatfs_sd.cmake), so this copy is used.
 /  FatFs licence: see third_party/no-OS-FatFS-SD-SDIO-SPI-RPi-Pico/src/ff15/LICENSE.txt. */
 /*---------------------------------------------------------------------------/
@@ -117,7 +117,7 @@
 */
 
 
-/* RMFloppyEmu: 1 (a static buffer), not the library's 3 (the heap on every call that takes a name):
+/* RMFlopulator: 1 (a static buffer), not the library's 3 (the heap on every call that takes a name):
 /  the firmware allocates only at start-up (docs/coding.md section 7), and only core 0 calls FatFs. */
 #define FF_USE_LFN		1
 #define FF_MAX_LFN		255

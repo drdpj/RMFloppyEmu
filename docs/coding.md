@@ -43,6 +43,7 @@ cmake/       build pieces shared by the firmware and the test build
   C, `#` for CMake and Python, and `--` for Lua. Copy it from an existing file.
 - The header comes first, then a short comment saying what the file is for and where its facts come from
   (`docs/protocol.md` §…, or ROM addresses).
+- Project-wide names start `RMFE` (RM Floppy Emulator) or `rmfe_`.
 - Header guards are `RMFE_<DIR>_<FILE>_H`, for example `RMFE_CORE_BYTES_H`. No `#pragma once`.
 - Includes use paths from `src/`, for example `#include "core/bytes.h"`. Order: the file's own header, then other
   project headers, then system headers, then third-party headers, with a blank line between groups.

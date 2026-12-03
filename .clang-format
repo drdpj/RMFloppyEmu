@@ -1,4 +1,4 @@
-# RMFloppyEmu C style (see docs/coding.md). clang-format 18 or later.
+# RMFlopulator C style (see docs/coding.md). clang-format 18 or later.
 BasedOnStyle: LLVM
 Language: Cpp
 IndentWidth: 4

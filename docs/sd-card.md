@@ -1,9 +1,10 @@
 # The SD card
 
 The images, the IDC ROM and the settings live on a micro-SD card, formatted FAT32 or exFAT. The arrangement follows
-[FlashFloppy](https://github.com/keirf/flashfloppy/wiki)'s, by Keir Fraser. `RMFE.CFG` is our `FF.CFG`, and
-`IMAGE_A.CFG` and `INIT_A.CFG` are its files of the same names. Option names are FlashFloppy's wherever it has the
-same option. There's only one system to serve, so there are far fewer options. None of FlashFloppy's code is used.
+[FlashFloppy](https://github.com/keirf/flashfloppy/wiki)'s, by Keir Fraser. `RMFE.CFG` (RMFE: RM Floppy Emulator)
+is our `FF.CFG`, and `IMAGE_A.CFG` and `INIT_A.CFG` are its files of the same names. Option names are FlashFloppy's
+wherever it has the same option. There's only one system to serve, so there are far fewer options. None of
+FlashFloppy's code is used.
 
 ## What goes on the card
 

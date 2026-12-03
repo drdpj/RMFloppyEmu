@@ -1,5 +1,5 @@
 /*
- * RMFloppyEmu - a Raspberry Pi Pico 2 replacement for the RML 480Z's disk unit
+ * RMFlopulator - a Raspberry Pi Pico 2 replacement for the RML 480Z's disk unit
  * Copyright (C) 2026 Daniel Jameson
  *
  * This program is free software: you can redistribute it and/or modify
@@ -114,10 +114,10 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
             out[0] = (uint16_t)((TUSB_DESC_STRING << 8) | 4u);
             return out;
         case STR_MANUFACTURER:
-            s = "RMFloppyEmu";
+            s = "RMFlopulator";
             break;
         case STR_PRODUCT:
-            s = "RMFloppyEmu SD card";
+            s = "RMFlopulator SD card";
             break;
         case STR_SERIAL:
             pico_get_unique_board_id_string(serial, sizeof serial);
